@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QUANTUM TERMINAL — 美股量化交易工作站</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-chart-financial@0.2.0/dist/chartjs-chart-financial.min.js"></script>
+<style>
+  :root {
+    --bg-void: #06080d;
+    --bg-base: #0a0e14;
+    --bg-panel: #0f141c;
+    --bg-elevated: #141a24;
+    --bg-hover: #1a2230;
+    --border: #1c2430;
+    --border-bright: #2a3548;
+    --text-primary: #e6ebf2;
+    --text-secondary: #8b96a8;
+    --text-muted: #5a6478;
+    --green: #00d97e;
+    --green-dim: #00a85e;
+    --red: #ff4757;
+    --red-dim: #cc3543;
+    --yellow: #ffb800;
+    --blue: #3b82f6;
+    --cyan: #00d4ff;
+    --purple: #a855f7;
+    --orange: #ff8c42;
+    --accent: #00d4ff;
+    --glow-cyan: 0 0 20px rgba(0, 212, 255, 0.4);
+    --glow-green: 0 0 12px rgba(0, 217, 126, 0.35);
+    --glow-red: 0 0 12px rgba(255, 71, 87, 0.35);
+    --shadow-panel: 0 1px 0 rgba(255,255,255,0.02) inset, 0 8px 24px rgba(0,0,0,0.4);
+    --font-display: 'Sora', sans-serif;
+    --font-ui: 'Outfit', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+
+  body {
+    font-family: var(--font-ui);
+    background: var(--bg-void);
+    color: var(--text-primary);
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+    background-image:
+      radial-gradient(circle at 20% 0%, rgba(0, 212, 255, 0.06) 0%, transparent 40%),
+      radial-gradient(circle at 80% 100%, rgba(168, 85, 247, 0.05) 0%, transparent 40%),
+      linear-gradient(180deg, #06080d 0%, #0a0e14 100%);
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #1c2430; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #2a3548; }
+
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .pos { color: var(--green); }
+  .neg { color: var(--red); }
+  .neutral { color: var(--text-secondary); }
+
+  /* ====== APP SHELL ====== */
+  .app {
+    display: grid;
+    grid-template-rows: 48px 28px 1fr 240px 22px;
+    height: 100vh;
+    gap: 1px;
+    background: var(--border);
+  }
+
+  /* ====== TOP BAR ====== */
+  .topbar {
+    background: var(--bg-base);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 20px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+  .topbar::after {
+    content: '';
+    position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(0,212,255,0.3), transparent);
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    padding-right: 18px;
+    border-right: 1px solid var(--border);
+  }
+  .brand-mark {
+    width: 28px; height: 28px;
+    background: linear-gradient(135deg, var(--cyan), var(--blue));
+    border-radius: 6px;
+    display: grid; place-items: center;
+    font-family: var(--font-display);
+    font-weight: 800; font-size: 14px;
+    color: #06080d;
+    box-shadow: 0 0 18px rgba(0,212,255,0.5);
+    position: relative;
+  }
+  .brand-mark::before {
+    content: ''; position: absolute; inset: -2px;
+    border-radius: 8px; padding: 1px;
+    background: linear-gradient(135deg, var(--cyan), transparent, var(--purple));
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+    opacity: 0.6;
+  }
+  .brand-text {
+    font-family: var(--font-display);
+    font-weight: 700; font-size: 14px; letter-spacing: 0.04em;
+  }
+  .brand-text span { color: var(--cyan); }
+
+  .nav-tabs { display: flex; gap: 2px; }
+  .nav-tab {
+    padding: 6px 12px; font-size: 12px; color: var(--text-secondary);
+    cursor: pointer; border-radius: 4px; transition: all 0.15s;
+    font-weight: 500; letter-spacing: 0.02em;
+  }
+  .nav-tab:hover { color: var(--text-primary); background: var(--bg-hover); }
+  .nav-tab.active { color: var(--cyan); background: rgba(0,212,255,0.08); }
+
+  .search-box {
+    flex: 1; max-width: 360px;
+    display: flex; align-items: center; gap: 8px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 12px;
+    transition: border-color 0.15s;
+  }
+  .search-box:focus-within { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,212,255,0.1); }
+  .search-box svg { width: 14px; height: 14px; color: var(--text-muted); }
+  .search-box input {
+    flex: 1; background: none; border: none; outline: none;
+    color: var(--text-primary); font-family: var(--font-ui); font-size: 12px;
+  }
+  .search-box input::placeholder { color: var(--text-muted); }
+  .search-kbd {
+    font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);
+    border: 1px solid var(--border); padding: 1px 5px; border-radius: 3px;
+  }
+
+  .topbar-right { display: flex; align-items: center; gap: 16px; margin-left: auto; }
+  .market-status {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; color: var(--text-secondary);
+  }
+  .pulse-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.85); }
+  }
+  .acct-pill {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 10px; background: var(--bg-elevated);
+    border: 1px solid var(--border); border-radius: 6px;
+    font-size: 11px; cursor: pointer; transition: all 0.15s;
+  }
+  .acct-pill:hover { border-color: var(--border-bright); }
+  .acct-avatar {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--purple), var(--cyan));
+    display: grid; place-items: center;
+    font-size: 10px; font-weight: 700; color: #06080d;
+  }
+
+  /* ====== TICKER TAPE ====== */
+  .ticker-tape {
+    background: var(--bg-base);
+    overflow: hidden;
+    position: relative;
+    display: flex; align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .ticker-tape::before, .ticker-tape::after {
+    content: ''; position: absolute; top: 0; bottom: 0; width: 40px; z-index: 2;
+    pointer-events: none;
+  }
+  .ticker-tape::before { left: 0; background: linear-gradient(90deg, var(--bg-base), transparent); }
+  .ticker-tape::after { right: 0; background: linear-gradient(-90deg, var(--bg-base), transparent); }
+  .ticker-track {
+    display: flex; gap: 32px; white-space: nowrap;
+    animation: ticker 80s linear infinite;
+    padding-left: 100%;
+  }
+  @keyframes ticker {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-100%); }
+  }
+  .ticker-item {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: var(--font-mono); font-size: 11px;
+  }
+  .ticker-sym { color: var(--text-primary); font-weight: 600; }
+  .ticker-price { color: var(--text-secondary); }
+  .ticker-chg { font-size: 10px; }
+
+  /* ====== MAIN WORKSPACE ====== */
+  .workspace {
+    display: grid;
+    grid-template-columns: 240px 1fr 280px;
+    gap: 1px;
+    background: var(--border);
+    overflow: hidden;
+  }
+
+  .panel {
+    background: var(--bg-panel);
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .panel-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 12px; border-bottom: 1px solid var(--border);
+    background: var(--bg-base);
+    min-height: 34px;
+  }
+  .panel-title {
+    font-family: var(--font-display);
+    font-size: 10px; font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--text-secondary);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .panel-title .dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--cyan); box-shadow: 0 0 6px var(--cyan);
+  }
+  .panel-actions { display: flex; gap: 4px; }
+  .icon-btn {
+    width: 22px; height: 22px; display: grid; place-items: center;
+    border: none; background: transparent; cursor: pointer;
+    color: var(--text-muted); border-radius: 3px; transition: all 0.15s;
+  }
+  .icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .icon-btn svg { width: 12px; height: 12px; }
+
+  /* ====== WATCHLIST ====== */
+  .watchlist { display: flex; flex-direction: column; min-height: 0; }
+  .wl-tabs {
+    display: flex; padding: 0 8px; border-bottom: 1px solid var(--border);
+    background: var(--bg-base);
+  }
+  .wl-tab {
+    padding: 6px 8px; font-size: 10px; color: var(--text-muted);
+    cursor: pointer; border-bottom: 2px solid transparent;
+    font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  }
+  .wl-tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+  .wl-list { flex: 1; overflow-y: auto; }
+  .wl-row {
+    display: grid; grid-template-columns: 1fr auto;
+    gap: 8px; padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer; transition: background 0.12s;
+    align-items: center;
+  }
+  .wl-row:hover { background: var(--bg-hover); }
+  .wl-row.active { background: rgba(0,212,255,0.06); border-left: 2px solid var(--cyan); padding-left: 10px; }
+  .wl-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .wl-sym { font-family: var(--font-display); font-weight: 700; font-size: 12px; }
+  .wl-name { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wl-prices { text-align: right; display: flex; flex-direction: column; gap: 1px; }
+  .wl-price { font-family: var(--font-mono); font-size: 11px; font-weight: 600; }
+  .wl-chg { font-family: var(--font-mono); font-size: 10px; }
+  .wl-spark {
+    grid-column: 1 / -1; height: 18px; margin-top: 2px;
+  }
+
+  /* ====== CHART AREA ====== */
+  .chart-area { display: flex; flex-direction: column; min-width: 0; }
+  .chart-toolbar {
+    display: flex; align-items: center; gap: 14px;
+    padding: 8px 14px; border-bottom: 1px solid var(--border);
+    background: var(--bg-base);
+    flex-wrap: wrap;
+  }
+  .symbol-header {
+    display: flex; align-items: baseline; gap: 10px;
+  }
+  .symbol-ticker {
+    font-family: var(--font-display); font-weight: 800; font-size: 18px;
+    letter-spacing: 0.02em;
+  }
+  .symbol-name { font-size: 11px; color: var(--text-muted); }
+  .symbol-price {
+    font-family: var(--font-mono); font-size: 20px; font-weight: 700;
+    margin-left: 8px;
+  }
+  .symbol-change {
+    font-family: var(--font-mono); font-size: 12px;
+    padding: 2px 8px; border-radius: 4px; font-weight: 600;
+  }
+  .pos-bg { background: rgba(0,217,126,0.12); }
+  .neg-bg { background: rgba(255,71,87,0.12); }
+
+  .tf-group { display: flex; gap: 1px; background: var(--bg-elevated); border-radius: 4px; padding: 1px; }
+  .tf-btn {
+    padding: 4px 8px; font-family: var(--font-mono); font-size: 10px;
+    background: transparent; border: none; color: var(--text-secondary);
+    cursor: pointer; border-radius: 3px; font-weight: 600;
+  }
+  .tf-btn:hover { color: var(--text-primary); }
+  .tf-btn.active { background: var(--bg-hover); color: var(--cyan); }
+
+  .ind-chips { display: flex; gap: 4px; margin-left: auto; }
+  .ind-chip {
+    font-family: var(--font-mono); font-size: 10px;
+    padding: 3px 7px; border: 1px solid var(--border);
+    border-radius: 3px; color: var(--text-secondary); cursor: pointer;
+    transition: all 0.15s;
+  }
+  .ind-chip:hover { border-color: var(--border-bright); color: var(--text-primary); }
+  .ind-chip.active { color: var(--cyan); border-color: var(--cyan); background: rgba(0,212,255,0.08); }
+
+  .chart-stats {
+    display: flex; gap: 18px; padding: 6px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-base);
+    font-size: 10px;
+  }
+  .stat-item { display: flex; gap: 4px; align-items: center; }
+  .stat-label { color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; font-size: 9px; }
+  .stat-val { font-family: var(--font-mono); font-weight: 600; }
+
+  .chart-canvas-wrap {
+    flex: 1; position: relative; min-height: 0;
+    background:
+      linear-gradient(180deg, rgba(0,212,255,0.02), transparent 30%),
+      var(--bg-panel);
+  }
+  canvas.chart { position: absolute; inset: 0; }
+
+  .chart-overlay {
+    position: absolute; top: 10px; right: 14px;
+    display: flex; flex-direction: column; gap: 4px;
+    font-family: var(--font-mono); font-size: 10px;
+    background: rgba(10,14,20,0.7); backdrop-filter: blur(6px);
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 6px 10px; pointer-events: none;
+  }
+  .chart-overlay .row { display: flex; gap: 8px; }
+  .chart-overlay .label { color: var(--text-muted); }
+
+  /* ====== ORDER BOOK ====== */
+  .right-col { display: grid; grid-template-rows: 1fr 1fr; gap: 1px; background: var(--border); }
+  .orderbook { display: flex; flex-direction: column; min-height: 0; }
+  .ob-tabs { display: flex; padding: 0 10px; background: var(--bg-base); border-bottom: 1px solid var(--border); }
+  .ob-tab { padding: 6px 8px; font-size: 10px; color: var(--text-muted); cursor: pointer; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; border-bottom: 2px solid transparent; }
+  .ob-tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+
+  .ob-spread {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 12px; background: var(--bg-elevated);
+    border-bottom: 1px solid var(--border);
+  }
+  .ob-spread-price {
+    font-family: var(--font-mono); font-size: 16px; font-weight: 700;
+  }
+  .ob-spread-info { font-size: 10px; color: var(--text-muted); text-align: right; font-family: var(--font-mono); }
+
+  .ob-body { flex: 1; overflow-y: auto; font-family: var(--font-mono); }
+  .ob-row {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    padding: 3px 12px; font-size: 11px; position: relative;
+    align-items: center;
+  }
+  .ob-row .bar {
+    position: absolute; top: 0; bottom: 0; right: 0;
+    opacity: 0.12; pointer-events: none;
+  }
+  .ob-row.ask .bar { background: var(--red); }
+  .ob-row.bid .bar { background: var(--green); }
+  .ob-row .price { z-index: 1; font-weight: 600; }
+  .ob-row .size { z-index: 1; text-align: center; color: var(--text-secondary); }
+  .ob-row .total { z-index: 1; text-align: right; color: var(--text-muted); font-size: 10px; }
+
+  /* ====== TRADE TICKET ====== */
+  .trade-ticket { display: flex; flex-direction: column; }
+  .tt-tabs { display: flex; padding: 0 10px; background: var(--bg-base); border-bottom: 1px solid var(--border); }
+  .tt-tab { padding: 6px 10px; font-size: 10px; font-weight: 600; cursor: pointer; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); border-bottom: 2px solid transparent; }
+  .tt-tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+  .tt-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .tt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tt-field { display: flex; flex-direction: column; gap: 3px; }
+  .tt-label { font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+  .tt-input {
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    border-radius: 4px; padding: 6px 8px;
+    font-family: var(--font-mono); font-size: 12px; color: var(--text-primary);
+    outline: none; transition: border-color 0.15s;
+  }
+  .tt-input:focus { border-color: var(--cyan); }
+  .tt-side-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .tt-side {
+    padding: 8px; border: 1px solid var(--border); background: var(--bg-elevated);
+    border-radius: 4px; cursor: pointer; text-align: center;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+    transition: all 0.15s;
+  }
+  .tt-side.buy.active { background: rgba(0,217,126,0.12); border-color: var(--green); color: var(--green); }
+  .tt-side.sell.active { background: rgba(255,71,87,0.12); border-color: var(--red); color: var(--red); }
+  .tt-type-row { display: flex; gap: 4px; }
+  .tt-type {
+    flex: 1; padding: 5px; font-size: 10px; font-weight: 600;
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    border-radius: 3px; cursor: pointer; text-align: center; color: var(--text-secondary);
+  }
+  .tt-type.active { background: var(--bg-hover); color: var(--cyan); border-color: var(--border-bright); }
+  .tt-submit {
+    padding: 9px; border: none; border-radius: 4px;
+    font-family: var(--font-display); font-weight: 700; font-size: 12px;
+    letter-spacing: 0.06em; cursor: pointer; transition: all 0.15s;
+    margin-top: 4px;
+  }
+  .tt-submit.buy { background: var(--green); color: #06080d; }
+  .tt-submit.buy:hover { background: #00f08c; box-shadow: var(--glow-green); }
+  .tt-submit.sell { background: var(--red); color: #fff; }
+  .tt-submit.sell:hover { background: #ff5d6c; box-shadow: var(--glow-red); }
+  .tt-power {
+    display: flex; justify-content: space-between;
+    font-size: 10px; color: var(--text-muted); font-family: var(--font-mono);
+    padding-top: 6px; border-top: 1px solid var(--border);
+  }
+
+  /* ====== BOTTOM PANEL ====== */
+  .bottom-panel { background: var(--bg-panel); display: flex; flex-direction: column; overflow: hidden; }
+  .bp-tabs {
+    display: flex; align-items: center; gap: 0;
+    background: var(--bg-base); border-bottom: 1px solid var(--border);
+    padding: 0 8px;
+  }
+  .bp-tab {
+    padding: 8px 14px; font-size: 11px; font-weight: 600;
+    color: var(--text-muted); cursor: pointer;
+    border-bottom: 2px solid transparent;
+    letter-spacing: 0.04em; text-transform: uppercase;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .bp-tab:hover { color: var(--text-primary); }
+  .bp-tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+  .bp-tab .badge {
+    background: var(--bg-elevated); padding: 1px 5px; border-radius: 8px;
+    font-size: 9px; color: var(--text-secondary);
+  }
+  .bp-content { flex: 1; overflow: hidden; position: relative; }
+  .bp-pane {
+    position: absolute; inset: 0; overflow: auto;
+    display: none;
+  }
+  .bp-pane.active { display: block; }
+
+  /* Strategy Builder */
+  .strategy-builder {
+    display: grid; grid-template-columns: 200px 1fr 280px;
+    height: 100%;
+  }
+  .sb-blocks {
+    border-right: 1px solid var(--border);
+    padding: 10px; overflow-y: auto;
+  }
+  .sb-blocks h4 {
+    font-size: 9px; color: var(--text-muted); letter-spacing: 0.1em;
+    text-transform: uppercase; margin-bottom: 6px; margin-top: 8px; font-weight: 700;
+  }
+  .sb-block {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 8px; background: var(--bg-elevated);
+    border: 1px solid var(--border); border-radius: 4px;
+    margin-bottom: 4px; font-size: 11px; cursor: grab;
+    transition: all 0.15s;
+  }
+  .sb-block:hover { border-color: var(--cyan); transform: translateX(2px); }
+  .sb-block .ico {
+    width: 22px; height: 22px; border-radius: 4px;
+    display: grid; place-items: center; font-size: 11px; flex-shrink: 0;
+  }
+  .ico-entry { background: rgba(0,217,126,0.15); color: var(--green); }
+  .ico-exit { background: rgba(255,71,87,0.15); color: var(--red); }
+  .ico-ind { background: rgba(0,212,255,0.15); color: var(--cyan); }
+  .ico-risk { background: rgba(255,184,0,0.15); color: var(--yellow); }
+  .ico-data { background: rgba(168,85,247,0.15); color: var(--purple); }
+
+  .sb-canvas {
+    padding: 12px; overflow: auto;
+    background:
+      radial-gradient(circle at 1px 1px, rgba(255,255,255,0.03) 1px, transparent 0);
+    background-size: 16px 16px;
+  }
+  .sb-flow {
+    display: flex; flex-direction: column; gap: 10px; min-width: 380px;
+  }
+  .sb-node {
+    background: var(--bg-elevated); border: 1px solid var(--border-bright);
+    border-radius: 6px; padding: 10px 12px; position: relative;
+    box-shadow: var(--shadow-panel);
+  }
+  .sb-node::after {
+    content: ''; position: absolute; left: 50%; bottom: -10px;
+    width: 1px; height: 10px; background: var(--border-bright);
+  }
+  .sb-node:last-child::after { display: none; }
+  .sb-node-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .sb-node-title {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
+    text-transform: uppercase;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .sb-node-tag { font-size: 9px; padding: 1px 5px; border-radius: 3px; font-family: var(--font-mono); }
+  .sb-node-body { font-size: 11px; color: var(--text-secondary); font-family: var(--font-mono); line-height: 1.5; }
+  .sb-node-body code { color: var(--cyan); background: rgba(0,212,255,0.08); padding: 1px 4px; border-radius: 3px; }
+
+  .sb-params { border-left: 1px solid var(--border); padding: 10px; overflow-y: auto; }
+  .sb-params h4 { font-size: 9px; color: var(--text-muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; font-weight: 700; }
+  .sb-param { margin-bottom: 10px; }
+  .sb-param-label { font-size: 10px; color: var(--text-secondary); margin-bottom: 3px; display: flex; justify-content: space-between; }
+  .sb-param-label .val { font-family: var(--font-mono); color: var(--cyan); }
+  .sb-slider {
+    width: 100%; -webkit-appearance: none; height: 4px;
+    background: var(--bg-elevated); border-radius: 2px; outline: none;
+  }
+  .sb-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 12px; height: 12px;
+    border-radius: 50%; background: var(--cyan); cursor: pointer;
+    box-shadow: 0 0 6px var(--cyan);
+  }
+
+  /* Backtest */
+  .backtest { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; grid-template-rows: auto 1fr; gap: 1px; background: var(--border); height: 100%; }
+  .bt-metric { background: var(--bg-panel); padding: 10px 14px; }
+  .bt-metric-label { font-size: 9px; color: var(--text-muted); letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }
+  .bt-metric-val { font-family: var(--font-mono); font-size: 20px; font-weight: 700; margin-top: 3px; }
+  .bt-metric-sub { font-size: 10px; color: var(--text-muted); font-family: var(--font-mono); margin-top: 1px; }
+  .bt-chart-area { grid-column: 1 / 3; background: var(--bg-panel); position: relative; min-height: 0; }
+  .bt-stats-area { grid-column: 3 / 5; background: var(--bg-panel); padding: 10px 14px; overflow: auto; }
+  .bt-stat-line { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--border); font-size: 11px; }
+  .bt-stat-line .k { color: var(--text-secondary); }
+  .bt-stat-line .v { font-family: var(--font-mono); font-weight: 600; }
+
+  /* Risk */
+  .risk-pane { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1px; background: var(--border); height: 100%; }
+  .risk-col { background: var(--bg-panel); padding: 10px 14px; overflow: auto; }
+  .risk-col h4 { font-size: 9px; color: var(--text-muted); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; margin-bottom: 8px; }
+  .gauge-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 8px 0; }
+  .gauge { width: 100%; max-width: 160px; }
+  .gauge-val { font-family: var(--font-mono); font-size: 22px; font-weight: 700; }
+  .risk-bar { margin-bottom: 8px; }
+  .risk-bar-label { display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 3px; }
+  .risk-bar-label .v { font-family: var(--font-mono); font-weight: 600; }
+  .risk-bar-track { height: 6px; background: var(--bg-elevated); border-radius: 3px; overflow: hidden; }
+  .risk-bar-fill { height: 100%; border-radius: 3px; transition: width 0.4s; }
+
+  /* Portfolio */
+  .portfolio { padding: 0; height: 100%; overflow: auto; }
+  table.pf-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  table.pf-table th {
+    text-align: left; padding: 8px 12px; background: var(--bg-base);
+    font-size: 9px; color: var(--text-muted); letter-spacing: 0.08em;
+    text-transform: uppercase; font-weight: 700;
+    border-bottom: 1px solid var(--border); position: sticky; top: 0;
+  }
+  table.pf-table th.num, table.pf-table td.num { text-align: right; }
+  table.pf-table td { padding: 7px 12px; border-bottom: 1px solid var(--border); font-family: var(--font-mono); }
+  table.pf-table td.sym { font-family: var(--font-display); font-weight: 700; }
+  table.pf-table tr:hover { background: var(--bg-hover); }
+
+  /* News */
+  .news-pane { padding: 4px 0; height: 100%; overflow: auto; }
+  .news-item { padding: 8px 14px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.12s; }
+  .news-item:hover { background: var(--bg-hover); }
+  .news-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; font-size: 10px; }
+  .news-src { color: var(--cyan); font-weight: 600; }
+  .news-time { color: var(--text-muted); font-family: var(--font-mono); }
+  .news-tag { font-size: 9px; padding: 1px 5px; border-radius: 3px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+  .tag-breaking { background: rgba(255,71,87,0.15); color: var(--red); }
+  .tag-earnings { background: rgba(0,212,255,0.15); color: var(--cyan); }
+  .tag-macro { background: rgba(255,184,0,0.15); color: var(--yellow); }
+  .tag-mna { background: rgba(168,85,247,0.15); color: var(--purple); }
+  .news-title { font-size: 12px; font-weight: 500; line-height: 1.4; }
+  .news-snippet { font-size: 10px; color: var(--text-muted); margin-top: 2px; line-height: 1.4; }
+
+  /* ====== STATUS BAR ====== */
+  .statusbar {
+    background: var(--bg-base);
+    display: flex; align-items: center;
+    padding: 0 14px; gap: 16px;
+    font-size: 10px; color: var(--text-muted);
+    border-top: 1px solid var(--border);
+    font-family: var(--font-mono);
+  }
+  .statusbar .sep { color: var(--border-bright); }
+  .statusbar .item { display: flex; align-items: center; gap: 5px; }
+  .statusbar .right { margin-left: auto; display: flex; gap: 16px; }
+
+  /* flash animations */
+  @keyframes flash-up { 0% { background: rgba(0,217,126,0.25); } 100% { background: transparent; } }
+  @keyframes flash-down { 0% { background: rgba(255,71,87,0.25); } 100% { background: transparent; } }
+  .flash-up { animation: flash-up 0.6s ease-out; }
+  .flash-down { animation: flash-down 0.6s ease-out; }
+
+  /* loading shimmer */
+  .grid-bg {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.025) 1px, transparent 1px);
+    background-size: 50px 50px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ TOP BAR ============ -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">Q</div>
+      <div class="brand-text">QUANTUM<span>·</span>TERMINAL</div>
+    </div>
+    <div class="nav-tabs">
+      <div class="nav-tab active">Markets</div>
+      <div class="nav-tab">Research</div>
+      <div class="nav-tab">Strategies</div>
+      <div class="nav-tab">Backtest</div>
+      <div class="nav-tab">Portfolio</div>
+      <div class="nav-tab">Alerts</div>
+    </div>
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input placeholder="搜索股票、期权、策略、新闻...  (例: AAPL, TSLA, 双底突破)" />
+      <span class="search-kbd">⌘K</span>
+    </div>
+    <div class="topbar-right">
+      <div class="market-status">
+        <span class="pulse-dot"></span>
+        <span>NYSE · NASDAQ</span>
+        <span style="color:var(--green); font-family: var(--font-mono);">OPEN</span>
+        <span class="mono" id="clock">--:--:-- EST</span>
+      </div>
+      <div class="acct-pill">
+        <div class="acct-avatar">QT</div>
+        <div>
+          <div style="font-weight:600;">Margin Account</div>
+          <div class="mono" style="color:var(--green); font-size:10px;">$2,847,920.55</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ TICKER TAPE ============ -->
+  <div class="ticker-tape">
+    <div class="ticker-track" id="tickerTrack"></div>
+  </div>
+
+  <!-- ============ MAIN WORKSPACE ============ -->
+  <div class="workspace">
+
+    <!-- WATCHLIST -->
+    <div class="panel watchlist">
+      <div class="panel-header">
+        <div class="panel-title"><span class="dot"></span>Watchlist</div>
+        <div class="panel-actions">
+          <button class="icon-btn" title="筛选">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>
+          </button>
+          <button class="icon-btn" title="添加">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="wl-tabs">
+        <div class="wl-tab active">持仓</div>
+        <div class="wl-tab">科技</div>
+        <div class="wl-tab">AI</div>
+        <div class="wl-tab">半导体</div>
+        <div class="wl-tab">能源</div>
+      </div>
+      <div class="wl-list" id="wlList"></div>
+    </div>
+
+    <!-- CHART -->
+    <div class="panel chart-area">
+      <div class="chart-toolbar">
+        <div class="symbol-header">
+          <div>
+            <div style="display:flex; align-items:baseline; gap:8px;">
+              <span class="symbol-ticker" id="symTicker">NVDA</span>
+              <span class="symbol-name" id="symName">NVIDIA Corp · NASDAQ</span>
+            </div>
+          </div>
+          <span class="symbol-price mono" id="symPrice">478.32</span>
+          <span class="symbol-change mono pos pos-bg" id="symChg">+12.48  +2.68%</span>
+        </div>
+        <div class="tf-group">
+          <button class="tf-btn">1m</button>
+          <button class="tf-btn">5m</button>
+          <button class="tf-btn">15m</button>
+          <button class="tf-btn active">1H</button>
+          <button class="tf-btn">4H</button>
+          <button class="tf-btn">1D</button>
+          <button class="tf-btn">1W</button>
+        </div>
+        <div class="ind-chips">
+          <div class="ind-chip active">MA(20)</div>
+          <div class="ind-chip active">EMA(50)</div>
+          <div class="ind-chip">BB</div>
+          <div class="ind-chip active">VWAP</div>
+          <div class="ind-chip">MACD</div>
+          <div class="ind-chip">RSI</div>
+          <div class="ind-chip">+</div>
+        </div>
+      </div>
+      <div class="chart-stats">
+        <div class="stat-item"><span class="stat-label">O</span><span class="stat-val" id="sO">466.10</span></div>
+        <div class="stat-item"><span class="stat-label">H</span><span class="stat-val pos" id="sH">481.55</span></div>
+        <div class="stat-item"><span class="stat-label">L</span><span class="stat-val neg" id="sL">464.22</span></div>
+        <div class="stat-item"><span class="stat-label">C</span><span class="stat-val" id="sC">478.32</span></div>
+        <div class="stat-item"><span class="stat-label">VOL</span><span class="stat-val">42.8M</span></div>
+        <div class="stat-item"><span class="stat-label">AVG VOL</span><span class="stat-val">38.2M</span></div>
+        <div class="stat-item"><span class="stat-label">MKT CAP</span><span class="stat-val">$1.18T</span></div>
+        <div class="stat-item"><span class="stat-label">P/E</span><span class="stat-val">68.4</span></div>
+        <div class="stat-item"><span class="stat-label">EPS</span><span class="stat-val">6.99</span></div>
+        <div class="stat-item"><span class="stat-label">DIV</span><span class="stat-val">0.04%</span></div>
+        <div class="stat-item"><span class="stat-label">BETA</span><span class="stat-val">1.68</span></div>
+        <div class="stat-item"><span class="stat-label">SHORT</span><span class="stat-val">1.24%</span></div>
+      </div>
+      <div class="chart-canvas-wrap">
+        <div class="grid-bg"></div>
+        <canvas class="chart" id="mainChart"></canvas>
+        <div class="chart-overlay">
+          <div class="row"><span class="label">MA20</span><span class="pos">471.84</span></div>
+          <div class="row"><span class="label">EMA50</span><span class="pos">462.31</span></div>
+          <div class="row"><span class="label">VWAP</span><span style="color:var(--yellow)">475.06</span></div>
+          <div class="row"><span class="label">RSI(14)</span><span style="color:var(--cyan)">68.2</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: ORDERBOOK + TRADE TICKET -->
+    <div class="right-col">
+      <div class="panel orderbook">
+        <div class="panel-header">
+          <div class="panel-title"><span class="dot"></span>Order Book · L2</div>
+          <div class="panel-actions">
+            <button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+          </div>
+        </div>
+        <div class="ob-tabs">
+          <div class="ob-tab active">深度</div>
+          <div class="ob-tab">大单</div>
+          <div class="ob-tab">成交流</div>
+        </div>
+        <div class="ob-spread">
+          <div>
+            <div class="ob-spread-price pos" id="lastPrice">478.32</div>
+            <div style="font-size:9px; color:var(--text-muted); letter-spacing:0.06em;">LAST · USD</div>
+          </div>
+          <div class="ob-spread-info">
+            <div>SPREAD <span class="pos">0.03</span></div>
+            <div>BID 478.31 × ASK 478.34</div>
+          </div>
+        </div>
+        <div class="ob-body" id="obBody">
+          <!-- asks then bids inserted -->
+        </div>
+      </div>
+
+      <div class="panel trade-ticket">
+        <div class="tt-tabs">
+          <div class="tt-tab active">下单</div>
+          <div class="tt-tab">条件单</div>
+          <div class="tt-tab">算法</div>
+          <div class="tt-tab">期权</div>
+        </div>
+        <div class="tt-body">
+          <div class="tt-side-group">
+            <div class="tt-side buy active">买入 BUY</div>
+            <div class="tt-side sell">卖出 SELL</div>
+          </div>
+          <div class="tt-type-row">
+            <div class="tt-type active">市价</div>
+            <div class="tt-type">限价</div>
+            <div class="tt-type">止损</div>
+            <div class="tt-type">停限</div>
+            <div class="tt-type">VWAP</div>
+          </div>
+          <div class="tt-row">
+            <div class="tt-field">
+              <div class="tt-label">数量 (股)</div>
+              <input class="tt-input mono" value="100" />
+            </div>
+            <div class="tt-field">
+              <div class="tt-label">价格 (USD)</div>
+              <input class="tt-input mono" value="478.32" />
+            </div>
+          </div>
+          <div class="tt-row">
+            <div class="tt-field">
+              <div class="tt-label">TIF</div>
+              <input class="tt-input mono" value="GTC" />
+            </div>
+            <div class="tt-field">
+              <div class="tt-label">止损价</div>
+              <input class="tt-input mono" placeholder="—" />
+            </div>
+          </div>
+          <button class="tt-submit buy">买入 100 NVDA · $47,832.00</button>
+          <div class="tt-power">
+            <span>购买力: <span class="pos">$1,684,920</span></span>
+            <span>保证金: <span style="color:var(--yellow)">28.3%</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ BOTTOM PANEL ============ -->
+  <div class="bottom-panel">
+    <div class="bp-tabs">
+      <div class="bp-tab active" data-pane="strategy">策略编辑器 <span class="badge">v3.2</span></div>
+      <div class="bp-tab" data-pane="backtest">回测分析 <span class="badge">2020-2025</span></div>
+      <div class="bp-tab" data-pane="risk">风险矩阵</div>
+      <div class="bp-tab" data-pane="portfolio">持仓组合</div>
+      <div class="bp-tab" data-pane="news">新闻流 <span class="badge" style="color:var(--red)">12</span></div>
+      <div style="margin-left:auto; padding-right:14px; display:flex; gap:8px; align-items:center;">
+        <span style="font-size:10px; color:var(--text-muted); font-family: var(--font-mono);">活跃策略: <span style="color:var(--green)">动量突破 v3</span></span>
+        <button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
+      </div>
+    </div>
+    <div class="bp-content">
+
+      <!-- STRATEGY BUILDER -->
+      <div class="bp-pane active" data-pane="strategy">
+        <div class="strategy-builder">
+          <div class="sb-blocks">
+            <h4>入场信号</h4>
+            <div class="sb-block"><div class="ico ico-entry">↗</div>均线金叉</div>
+            <div class="sb-block"><div class="ico ico-entry">↗</div>RSI 超卖反转</div>
+            <div class="sb-block"><div class="ico ico-entry">↗</div>突破 N 日高点</div>
+            <div class="sb-block"><div class="ico ico-entry">↗</div>放量突破</div>
+            <h4>出场信号</h4>
+            <div class="sb-block"><div class="ico ico-exit">↘</div>固定止盈</div>
+            <div class="sb-block"><div class="ico ico-exit">↘</div>移动止损</div>
+            <div class="sb-block"><div class="ico ico-exit">↘</div>均线死叉</div>
+            <h4>指标</h4>
+            <div class="sb-block"><div class="ico ico-ind">ƒ</div>RSI(14)</div>
+            <div class="sb-block"><div class="ico ico-ind">ƒ</div>MACD(12,26,9)</div>
+            <div class="sb-block"><div class="ico ico-ind">ƒ</div>布林带(20,2)</div>
+            <div class="sb-block"><div class="ico ico-ind">ƒ</div>ATR(14)</div>
+            <h4>风险控制</h4>
+            <div class="sb-block"><div class="ico ico-risk">⚠</div>仓位 1% 风险</div>
+            <div class="sb-block"><div class="ico ico-risk">⚠</div>最大回撤限制</div>
+            <div class="sb-block"><div class="ico ico-risk">⚠</div>相关性过滤</div>
+            <h4>数据源</h4>
+            <div class="sb-block"><div class="ico ico-data">▤</div>价格 OHLCV</div>
+            <div class="sb-block"><div class="ico ico-data">▤</div>基本面</div>
+            <div class="sb-block"><div class="ico ico-data">▤</div>情绪 / NLP</div>
+          </div>
+
+          <div class="sb-canvas">
+            <div class="sb-flow">
+              <div class="sb-node" style="border-left: 3px solid var(--purple);">
+                <div class="sb-node-head">
+                  <div class="sb-node-title"><span style="color:var(--purple)">▣</span>数据源 · Data Universe</div>
+                  <span class="sb-node-tag" style="background:rgba(168,85,247,0.15); color:var(--purple)">UNIVERSE</span>
+                </div>
+                <div class="sb-node-body">
+                  <code>universe = "SP500"</code><br>
+                  <code>freq = "1H"</code><br>
+                  <code>lookback = 200 days</code>
+                </div>
+              </div>
+
+              <div class="sb-node" style="border-left: 3px solid var(--cyan);">
+                <div class="sb-node-head">
+                  <div class="sb-node-title"><span style="color:var(--cyan)">ƒ</span>特征工程 · Features</div>
+                  <span class="sb-node-tag" style="background:rgba(0,212,255,0.15); color:var(--cyan)">FEATURES</span>
+                </div>
+                <div class="sb-node-body">
+                  <code>RSI = rsi(close, 14)</code><br>
+                  <code>MA_fast = sma(close, 20)</code><br>
+                  <code>MA_slow = ema(close, 50)</code><br>
+                  <code>vol_ratio = volume / sma(volume, 20)</code>
+                </div>
+              </div>
+
+              <div class="sb-node" style="border-left: 3px solid var(--green);">
+                <div class="sb-node-head">
+                  <div class="sb-node-title"><span style="color:var(--green)">↗</span>入场条件 · Entry Signal</div>
+                  <span class="sb-node-tag" style="background:rgba(0,217,126,0.15); color:var(--green)">LONG</span>
+                </div>
+                <div class="sb-node-body">
+                  <code>WHEN MA_fast crosses above MA_slow</code><br>
+                  <code>AND RSI &gt; 50</code><br>
+                  <code>AND vol_ratio &gt; 1.5</code><br>
+                  <code>→ ENTER LONG with 1% risk</code>
+                </div>
+              </div>
+
+              <div class="sb-node" style="border-left: 3px solid var(--red);">
+                <div class="sb-node-head">
+                  <div class="sb-node-title"><span style="color:var(--red)">↘</span>出场条件 · Exit Signal</div>
+                  <span class="sb-node-tag" style="background:rgba(255,71,87,0.15); color:var(--red)">EXIT</span>
+                </div>
+                <div class="sb-node-body">
+                  <code>take_profit = entry × 1.05  (5%)</code><br>
+                  <code>stop_loss = entry × 0.97  (-3%)</code><br>
+                  <code>trailing_stop = ATR × 2.5</code><br>
+                  <code>OR MA_fast crosses below MA_slow</code>
+                </div>
+              </div>
+
+              <div class="sb-node" style="border-left: 3px solid var(--yellow);">
+                <div class="sb-node-head">
+                  <div class="sb-node-title"><span style="color:var(--yellow)">⚠</span>风险约束 · Risk Constraints</div>
+                  <span class="sb-node-tag" style="background:rgba(255,184,0,0.15); color:var(--yellow)">RISK</span>
+                </div>
+                <div class="sb-node-body">
+                  <code>max_position = 10% of equity</code><br>
+                  <code>max_drawdown = 15%</code><br>
+                  <code>correlation_filter &lt; 0.7</code><br>
+                  <code>→ HALT trading if violated</code>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sb-params">
+            <h4>策略参数</h4>
+            <div class="sb-param">
+              <div class="sb-param-label">MA Fast Period <span class="val">20</span></div>
+              <input class="sb-slider" type="range" min="5" max="100" value="20" />
+            </div>
+            <div class="sb-param">
+              <div class="sb-param-label">MA Slow Period <span class="val">50</span></div>
+              <input class="sb-slider" type="range" min="20" max="200" value="50" />
+            </div>
+            <div class="sb-param">
+              <div class="sb-param-label">RSI Period <span class="val">14</span></div>
+              <input class="sb-slider" type="range" min="2" max="50" value="14" />
+            </div>
+            <div class="sb-param">
+              <div class="sb-param-label">RSI Threshold <span class="val">50</span></div>
+              <input class="sb-slider" type="range" min="20" max="80" value="50" />
+            </div>
+            <div class="sb-param">
+              <div class="sb-param-label">Stop Loss % <span class="val">3.0</span></div>
+              <input class="sb-slider" type="range" min="1" max="10" value="3" />
+            </div>
+            <div class="sb-param">
+              <div class="sb-param-label">Take Profit % <span class="val">5.0</span></div>
+              <input class="sb-slider" type="range" min="1" max="20" value="5" />
+            </div>
+            <div class="sb-param">
+              <div class="sb-param-label">ATR Multiplier <span class="val">2.5</span></div>
+              <input class="sb-slider" type="range" min="1" max="5" value="25" />
+            </div>
+            <div class="sb-param">
+              <div class="sb-param-label">Position Size Risk <span class="val">1.0%</span></div>
+              <input class="sb-slider" type="range" min="1" max="50" value="10" />
+            </div>
+            <button class="tt-submit buy" style="margin-top:8px;">运行回测 ▶</button>
+            <div style="font-size:10px; color:var(--text-muted); margin-top:6px; font-family: var(--font-mono);">最近优化: 2025-07-28 14:22 · Sharpe 1.84</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BACKTEST -->
+      <div class="bp-pane" data-pane="backtest">
+        <div class="backtest">
+          <div class="bt-metric">
+            <div class="bt-metric-label">累计收益</div>
+            <div class="bt-metric-val pos">+184.2%</div>
+            <div class="bt-metric-sub">vs SPY +87.4% (+96.8α)</div>
+          </div>
+          <div class="bt-metric">
+            <div class="bt-metric-label">夏普比率</div>
+            <div class="bt-metric-val" style="color:var(--cyan)">1.84</div>
+            <div class="bt-metric-sub">年化波动 18.6%</div>
+          </div>
+          <div class="bt-metric">
+            <div class="bt-metric-label">最大回撤</div>
+            <div class="bt-metric-val neg">-12.4%</div>
+            <div class="bt-metric-sub">2022-06 至 2022-09</div>
+          </div>
+          <div class="bt-metric">
+            <div class="bt-metric-label">胜率</div>
+            <div class="bt-metric-val" style="color:var(--yellow)">62.8%</div>
+            <div class="bt-metric-sub">盈亏比 2.41 · 284 笔</div>
+          </div>
+          <div class="bt-chart-area">
+            <div style="position:absolute; top:8px; left:12px; font-size:9px; color:var(--text-muted); letter-spacing:0.08em; text-transform:uppercase; font-weight:700;">资金曲线 · Equity Curve</div>
+            <canvas id="btChart"></canvas>
+          </div>
+          <div class="bt-stats-area">
+            <h4 style="font-size:9px; color:var(--text-muted); letter-spacing:0.1em; text-transform:uppercase; font-weight:700; margin-bottom:8px;">详细统计</h4>
+            <div class="bt-stat-line"><span class="k">年化收益率</span><span class="v pos">+22.8%</span></div>
+            <div class="bt-stat-line"><span class="k">Sortino 比率</span><span class="v" style="color:var(--cyan)">2.46</span></div>
+            <div class="bt-stat-line"><span class="k">Calmar 比率</span><span class="v" style="color:var(--cyan)">1.84</span></div>
+            <div class="bt-stat-line"><span class="k">信息比率</span><span class="v">1.12</span></div>
+            <div class="bt-stat-line"><span class="k">Beta vs SPY</span><span class="v">0.84</span></div>
+            <div class="bt-stat-line"><span class="k">Alpha (年化)</span><span class="v pos">+12.4%</span></div>
+            <div class="bt-stat-line"><span class="k">最长连续亏损</span><span class="v neg">-6 笔</span></div>
+            <div class="bt-stat-line"><span class="k">平均持仓天数</span><span class="v">7.2</span></div>
+            <div class="bt-stat-line"><span class="k">最大单笔盈利</span><span class="v pos">+8.4%</span></div>
+            <div class="bt-stat-line"><span class="k">最大单笔亏损</span><span class="v neg">-3.1%</span></div>
+            <div class="bt-stat-line"><span class="k">交易频率</span><span class="v">4.7 笔/月</span></div>
+            <div class="bt-stat-line"><span class="k">手续费 + 滑点</span><span class="v">0.08%</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RISK -->
+      <div class="bp-pane" data-pane="risk">
+        <div class="risk-pane">
+          <div class="risk-col">
+            <h4>组合风险指标</h4>
+            <div class="gauge-wrap">
+              <svg class="gauge" viewBox="0 0 100 60">
+                <path d="M10 50 A40 40 0 0 1 90 50" stroke="#1c2430" stroke-width="8" fill="none"/>
+                <path d="M10 50 A40 40 0 0 1 90 50" stroke="url(#g1)" stroke-width="8" fill="none" stroke-dasharray="125.6" stroke-dashoffset="50" stroke-linecap="round"/>
+                <defs><linearGradient id="g1"><stop offset="0%" stop-color="#00d97e"/><stop offset="50%" stop-color="#ffb800"/><stop offset="100%" stop-color="#ff4757"/></linearGradient></defs>
+              </svg>
+              <div class="gauge-val" style="color:var(--yellow)">0.42</div>
+              <div style="font-size:10px; color:var(--text-muted); letter-spacing:0.06em;">VaR (95% · 1日)</div>
+              <div style="font-size:10px; color:var(--text-secondary); font-family: var(--font-mono);">-1.42% · -$40,361</div>
+            </div>
+            <div class="risk-bar">
+              <div class="risk-bar-label"><span>市场风险</span><span class="v" style="color:var(--yellow)">中</span></div>
+              <div class="risk-bar-track"><div class="risk-bar-fill" style="width:55%; background:var(--yellow);"></div></div>
+            </div>
+            <div class="risk-bar">
+              <div class="risk-bar-label"><span>集中度风险</span><span class="v" style="color:var(--red)">高</span></div>
+              <div class="risk-bar-track"><div class="risk-bar-fill" style="width:78%; background:var(--red);"></div></div>
+            </div>
+            <div class="risk-bar">
+              <div class="risk-bar-label"><span>流动性风险</span><span class="v" style="color:var(--green)">低</span></div>
+              <div class="risk-bar-track"><div class="risk-bar-fill" style="width:22%; background:var(--green);"></div></div>
+            </div>
+            <div class="risk-bar">
+              <div class="risk-bar-label"><span>杠杆风险</span><span class="v" style="color:var(--yellow)">中</span></div>
+              <div class="risk-bar-track"><div class="risk-bar-fill" style="width:45%; background:var(--yellow);"></div></div>
+            </div>
+          </div>
+
+          <div class="risk-col">
+            <h4>压力测试 · Stress Test</h4>
+            <div class="bt-stat-line"><span class="k">2008 金融危机</span><span class="v neg">-22.4%</span></div>
+            <div class="bt-stat-line"><span class="k">2020 新冠崩盘</span><span class="v neg">-14.8%</span></div>
+            <div class="bt-stat-line"><span class="k">2022 加息周期</span><span class="v neg">-9.2%</span></div>
+            <div class="bt-stat-line"><span class="k">利率 +200bps</span><span class="v neg">-6.4%</span></div>
+            <div class="bt-stat-line"><span class="k">VIX 突破 40</span><span class="v neg">-8.1%</span></div>
+            <div class="bt-stat-line"><span class="k">美元 +10%</span><span class="v neg">-3.2%</span></div>
+            <h4 style="margin-top:14px;">希腊字母</h4>
+            <div class="bt-stat-line"><span class="k">Portfolio Beta</span><span class="v">1.24</span></div>
+            <div class="bt-stat-line"><span class="k">Net Delta</span><span class="v pos">+182,400</span></div>
+            <div class="bt-stat-line"><span class="k">Net Gamma</span><span class="v">-4,820</span></div>
+            <div class="bt-stat-line"><span class="k">Net Theta (日)</span><span class="v neg">-$2,180</span></div>
+            <div class="bt-stat-line"><span class="k">Net Vega</span><span class="v pos">+$8,420</span></div>
+          </div>
+
+          <div class="risk-col">
+            <h4>相关性矩阵 · Top Holdings</h4>
+            <div id="corrMatrix" style="font-family: var(--font-mono); font-size:10px;"></div>
+            <h4 style="margin-top:14px;">行业暴露</h4>
+            <div class="risk-bar">
+              <div class="risk-bar-label"><span>科技</span><span class="v">38%</span></div>
+              <div class="risk-bar-track"><div class="risk-bar-fill" style="width:38%; background:var(--cyan);"></div></div>
+            </div>
+            <div class="risk-bar">
+              <div class="risk-bar-label"><span>半导体</span><span class="v">22%</span></div>
+              <div class="risk-bar-track"><div class="risk-bar-fill" style="width:22%; background:var(--blue);"></div></div>
+            </div>
+            <div class="risk-bar">
+              <div class="risk-bar-label"><span>金融</span><span class="v">14%</span></div>
+              <div class="risk-bar-track"><div class="risk-bar-fill" style="width:14%; background:var(--green);"></div></div>
+            </div>
+            <div class="risk-bar">
+              <div class="risk-bar-label"><span>能源</span><span class="v">12%</span></div>
+              <div class="risk-bar-track"><div class="risk-bar-fill" style="width:12%; background:var(--orange);"></div></div>
+            </div>
+            <div class="risk-bar">
+              <div class="risk-bar-label"><span>医疗</span><span class="v">8%</span></div>
+              <div class="risk-bar-track"><div class="risk-bar-fill" style="width:8%; background:var(--purple);"></div></div>
+            </div>
+            <div class="risk-bar">
+              <div class="risk-bar-label"><span>现金</span><span class="v">6%</span></div>
+              <div class="risk-bar-track"><div class="risk-bar-fill" style="width:6%; background:var(--text-muted);"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PORTFOLIO -->
+      <div class="bp-pane" data-pane="portfolio">
+        <div class="portfolio">
+          <table class="pf-table">
+            <thead>
+              <tr>
+                <th>代码</th>
+                <th>名称</th>
+                <th class="num">数量</th>
+                <th class="num">均价</th>
+                <th class="num">现价</th>
+                <th class="num">市值</th>
+                <th class="num">盈亏</th>
+                <th class="num">盈亏%</th>
+                <th class="num">权重</th>
+                <th class="num">Beta</th>
+                <th class="num">今日</th>
+              </tr>
+            </thead>
+            <tbody id="pfBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- NEWS -->
+      <div class="bp-pane" data-pane="news">
+        <div class="news-pane" id="newsPane"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ STATUS BAR ============ -->
+  <div class="statusbar">
+    <div class="item"><span class="pulse-dot" style="background:var(--cyan); box-shadow:0 0 8px var(--cyan)"></span>实时数据流</div>
+    <span class="sep">|</span>
+    <div class="item">延迟: <span style="color:var(--green)">12ms</span></div>
+    <span class="sep">|</span>
+    <div class="item">行情源: NASDAQ TotalView · NYSE OpenBook · ARCA</div>
+    <span class="sep">|</span>
+    <div class="item">策略引擎: <span style="color:var(--cyan)">Quantum Engine v3.2.1</span></div>
+    <span class="sep">|</span>
+    <div class="item">回测加速: GPU CUDA · 2,400x</div>
+    <div class="right">
+      <div class="item">CPU: 18%</div>
+      <div class="item">MEM: 4.2GB</div>
+      <div class="item">NET: 8.4 Mbps</div>
+      <div class="item">© 2025 QUANTUM CAPITAL</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============ DATA ============
+const symbols = [
+  { sym: 'NVDA', name: 'NVIDIA Corp', price: 478.32, chg: 2.68 },
+  { sym: 'AAPL', name: 'Apple Inc', price: 192.43, chg: 0.84 },
+  { sym: 'TSLA', name: 'Tesla Inc', price: 248.91, chg: -1.42 },
+  { sym: 'MSFT', name: 'Microsoft', price: 421.78, chg: 1.24 },
+  { sym: 'GOOGL', name: 'Alphabet', price: 168.92, chg: 0.46 },
+  { sym: 'META', name: 'Meta Platforms', price: 502.18, chg: 3.12 },
+  { sym: 'AMZN', name: 'Amazon', price: 184.72, chg: -0.38 },
+  { sym: 'AMD', name: 'Advanced Micro', price: 164.85, chg: 4.28 },
+  { sym: 'AVGO', name: 'Broadcom', price: 1342.10, chg: 1.86 },
+  { sym: 'JPM', name: 'JPMorgan Chase', price: 218.45, chg: -0.22 },
+  { sym: 'V', name: 'Visa Inc', price: 285.62, chg: 0.18 },
+  { sym: 'BRK.B', name: 'Berkshire Hathaway', price: 458.20, chg: 0.62 },
+  { sym: 'XOM', name: 'Exxon Mobil', price: 118.34, chg: -1.08 },
+  { sym: 'UNH', name: 'UnitedHealth', price: 512.40, chg: 0.94 },
+  { sym: 'COST', name: 'Costco Wholesale', price: 875.20, chg: 1.46 },
+  { sym: 'NFLX', name: 'Netflix Inc', price: 712.85, chg: 2.14 },
+  { sym: 'COIN', name: 'Coinbase Global', price: 248.30, chg: -2.86 },
+  { sym: 'PLTR', name: 'Palantir Tech', price: 32.84, chg: 5.42 },
+  { sym: 'SMCI', name: 'Super Micro', price: 842.50, chg: 6.18 },
+  { sym: 'ARM', name: 'Arm Holdings', price: 142.10, chg: -1.84 }
+];
+
+const portfolio = [
+  { sym: 'NVDA', name: 'NVIDIA Corp', qty: 1200, avg: 412.50, beta: 1.68 },
+  { sym: 'AAPL', name: 'Apple Inc', qty: 2500, avg: 178.20, beta: 1.28 },
+  { sym: 'MSFT', name: 'Microsoft', qty: 800, avg: 392.40, beta: 0.92 },
+  { sym: 'AMD', name: 'Advanced Micro', qty: 1800, avg: 148.20, beta: 1.74 },
+  { sym: 'META', name: 'Meta Platforms', qty: 600, avg: 462.80, beta: 1.21 },
+  { sym: 'GOOGL', name: 'Alphabet', qty: 1500, avg: 152.40, beta: 1.08 },
+  { sym: 'AMZN', name: 'Amazon', qty: 2000, avg: 168.40, beta: 1.16 },
+  { sym: 'TSLA', name: 'Tesla Inc', qty: 900, avg: 268.40, beta: 2.04 },
+  { sym: 'AVGO', name: 'Broadcom', qty: 250, avg: 1180.20, beta: 1.12 },
+  { sym: 'JPM', name: 'JPMorgan Chase', qty: 1100, avg: 198.40, beta: 1.08 },
+  { sym: 'XOM', name: 'Exxon Mobil', qty: 1400, avg: 108.20, beta: 0.86 },
+  { sym: 'COST', name: 'Costco Wholesale', qty: 200, avg: 780.40, beta: 0.78 }
+];
+
+const news = [
+  { src: 'BLOOMBERG', time: '2分钟前', tag: 'breaking', title: '美联储 9 月降息 50bp 概率升至 78%，纳指期货拉升', snippet: 'CME FedWatch 显示，9 月 FOMC 会议降息 50 个基点的概率从昨日的 64% 跃升至 78%...' },
+  { src: 'REUTERS', time: '8分钟前', tag: 'earnings', title: 'NVDA Q2 财报超预期：营收 320 亿 vs 预期 287 亿，数据中心 +154% YoY', snippet: 'NVIDIA 第二季度营收同比增长 122%，H100 GPU 持续供不应求，黄仁勋称 2025 年 H200 需求已超产能...' },
+  { src: 'CNBC', time: '14分钟前', tag: 'macro', title: '美国 7 月非农新增 11.4 万，失业率升至 4.3%，触发"萨姆规则"', snippet: '失业率从 4.1% 升至 4.3%，触发了备受关注的萨姆规则衰退指标，国债收益率曲线大幅走陡...' },
+  { src: 'WSJ', time: '22分钟前', tag: 'mna', title: '微软据报拟 650 亿美元收购一家 AI 初创公司，谈判已进入后期', snippet: '知情人士透露，收购协议可能在 9 月初宣布，这将是科技史上最大并购之一...' },
+  { src: 'BLOOMBERG', time: '35分钟前', tag: 'earnings', title: 'AMD 上调全年指引，MI300X 加速器订单暴增，盘后涨 6%', snippet: '苏姿丰表示数据中心 AI 收入连续第三季度翻倍，全年 AI GPU 收入指引上调至 45 亿美元...' },
+  { src: 'REUTERS', time: '48分钟前', tag: 'macro', title: 'OPEC+ 意外延长减产协议至 2025 年底，原油大涨 3.2%', snippet: '沙特与俄罗斯主导的减产延长超出市场预期，布伦特原油突破 88 美元，能源股集体走高...' },
+  { src: 'FT', time: '1小时前', tag: 'breaking', title: '巴菲特 Berkshire 减持苹果一半持仓，现金储备创纪录 2,769 亿美元', snippet: '13F 文件显示，Berkshire 二季度抛售近 50% 苹果持仓，巴菲特称出于税务考量与估值审慎...' },
+  { src: 'CNBC', time: '1小时前', tag: 'mna', title: 'AVGO 收购 VMware 后整合提速，宣布裁员 2,800 人', snippet: 'Broadcom 完成 690 亿美元收购后的成本优化进入第二阶段，预计年节省 35 亿美元...' }
+];
+
+// ============ HELPERS ============
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+const fmt = (n, d=2) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+function sparkline(data, color) {
+  const w = 100, h = 18, max = Math.max(...data), min = Math.min(...data);
+  const range = max - min || 1;
+  const pts = data.map((v, i) => `${(i/(data.length-1))*w},${h - ((v-min)/range)*h}`).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="width:100%;height:100%"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.2"/></svg>`;
+}
+
+// ============ TICKER TAPE ============
+function renderTicker() {
+  const html = symbols.map(s => {
+    const cls = s.chg >= 0 ? 'pos' : 'neg';
+    const sign = s.chg >= 0 ? '+' : '';
+    return `<div class="ticker-item">
+      <span class="ticker-sym">${s.sym}</span>
+      <span class="ticker-price">${fmt(s.price)}</span>
+      <span class="ticker-chg ${cls}">${sign}${s.chg.toFixed(2)}%</span>
+    </div>`;
+  }).join('');
+  $('#tickerTrack').innerHTML = html + html;
+}
+
+// ============ WATCHLIST ============
+function renderWatchlist() {
+  const html = symbols.map((s, i) => {
+    const cls = s.chg >= 0 ? 'pos' : 'neg';
+    const sign = s.chg >= 0 ? '+' : '';
+    const data = Array.from({length: 20}, () => s.price * (1 + rnd(-0.02, 0.02)));
+    const color = s.chg >= 0 ? 'var(--green)' : 'var(--red)';
+    return `<div class="wl-row ${i === 0 ? 'active' : ''}" data-sym="${s.sym}">
+      <div class="wl-info">
+        <div class="wl-sym">${s.sym}</div>
+        <div class="wl-name">${s.name}</div>
+      </div>
+      <div class="wl-prices">
+        <div class="wl-price">${fmt(s.price)}</div>
+        <div class="wl-chg ${cls}">${sign}${s.chg.toFixed(2)}%</div>
+      </div>
+      <div class="wl-spark">${sparkline(data, color)}</div>
+    </div>`;
+  }).join('');
+  $('#wlList').innerHTML = html;
+}
+
+// ============ ORDER BOOK ============
+function renderOrderBook() {
+  const mid = 478.32;
+  let asks = [], bids = [];
+  let cumA = 0, cumB = 0;
+  for (let i = 0; i < 9; i++) {
+    const askP = mid + 0.02 + i * rnd(0.02, 0.05);
+    const bidP = mid - 0.02 - i * rnd(0.02, 0.05);
+    const sz = Math.floor(rnd(200, 2400));
+    cumA += sz; cumB += Math.floor(rnd(200, 2400));
+    asks.push({ p: askP, sz, tot: cumA });
+    bids.push({ p: bidP, sz: Math.floor(rnd(200, 2400)), tot: cumB });
+  }
+  const maxSz = Math.max(...asks.concat(bids).map(o => o.sz));
+  let html = '';
+  asks.reverse().forEach(o => {
+    const w = (o.sz / maxSz) * 80;
+    html += `<div class="ob-row ask">
+      <div class="bar" style="width:${w}%"></div>
+      <span class="price neg">${fmt(o.p)}</span>
+      <span class="size">${o.sz.toLocaleString()}</span>
+      <span class="total">${o.tot.toLocaleString()}</span>
+    </div>`;
+  });
+  html += `<div style="padding:4px 12px; background:var(--bg-base); border-top:1px solid var(--border); border-bottom:1px solid var(--border); font-size:9px; color:var(--text-muted); letter-spacing:0.08em; text-transform:uppercase; text-align:center;">— Spread 0.03 —</div>`;
+  bids.forEach(o => {
+    const w = (o.sz / maxSz) * 80;
+    html += `<div class="ob-row bid">
+      <div class="bar" style="width:${w}%"></div>
+      <span class="price pos">${fmt(o.p)}</span>
+      <span class="size">${o.sz.toLocaleString()}</span>
+      <span class="total">${o.tot.toLocaleString()}</span>
+    </div>`;
+  });
+  $('#obBody').innerHTML = html;
+}
+
+// ============ MAIN CHART (candles + MA lines) ============
+let mainChart;
+function genCandles(n = 120, start = 440) {
+  const out = [];
+  let price = start;
+  for (let i = 0; i < n; i++) {
+    const trend = Math.sin(i / 18) * 8 + (i / n) * 35;
+    const open = price;
+    const close = 440 + trend + rnd(-4, 4);
+    const high = Math.max(open, close) + rnd(0.5, 4);
+    const low = Math.min(open, close) - rnd(0.5, 4);
+    out.push({ x: i, o: open, h: high, l: low, c: close });
+    price = close;
+  }
+  return out;
+}
+function genMA(data, period) {
+  return data.map((d, i) => {
+    if (i < period - 1) return null;
+    let sum = 0;
+    for (let j = i - period + 1; j <= i; j++) sum += data[j].c;
+    return { x: i, y: sum / period };
+  }).filter(Boolean);
+}
+
+function renderMainChart() {
+  const ctx = $('#mainChart').getContext('2d');
+  const data = genCandles(120, 440);
+  const ma20 = genMA(data, 20);
+  const ma50 = genMA(data, 50);
+  const vwap = data.map((d, i) => ({ x: i, y: 440 + Math.sin(i/22)*10 + (i/120)*30 }));
+
+  mainChart = new Chart(ctx, {
+    type: 'candlestick',
+    data: {
+      datasets: [
+        {
+          label: 'NVDA',
+          data: data,
+          color: { up: '#00d97e', down: '#ff4757', unchanged: '#8b96a8' },
+          borderUpColor: '#00d97e', borderDownColor: '#ff4757',
+          wickUpColor: '#00d97e', wickDownColor: '#ff4757',
+        },
+        {
+          type: 'line',
+          label: 'MA20',
+          data: ma20,
+          borderColor: '#00d4ff',
+          borderWidth: 1.2,
+          pointRadius: 0,
+          tension: 0.3,
+        },
+        {
+          type: 'line',
+          label: 'EMA50',
+          data: ma50,
+          borderColor: '#ffb800',
+          borderWidth: 1.2,
+          pointRadius: 0,
+          tension: 0.3,
+        },
+        {
+          type: 'line',
+          label: 'VWAP',
+          data: vwap,
+          borderColor: 'rgba(168,85,247,0.7)',
+          borderWidth: 1,
+          borderDash: [4, 3],
+          pointRadius: 0,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: 'rgba(10,14,20,0.95)',
+          borderColor: '#1c2430',
+          borderWidth: 1,
+          titleColor: '#e6ebf2',
+          bodyColor: '#8b96a8',
+          titleFont: { family: 'JetBrains Mono', size: 10 },
+          bodyFont: { family: 'JetBrains Mono', size: 10 },
+          callbacks: {
+            title: (items) => `Bar ${items[0].dataIndex}`,
+            label: (item) => {
+              const d = item.dataset.data[item.dataIndex];
+              if (d.o !== undefined) return `O ${d.o.toFixed(2)}  H ${d.h.toFixed(2)}  L ${d.l.toFixed(2)}  C ${d.c.toFixed(2)}`;
+              return `${item.dataset.label}: ${d.y.toFixed(2)}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(28,36,48,0.6)', drawTicks: false },
+          ticks: { color: '#5a6478', font: { family: 'JetBrains Mono', size: 9 }, maxTicksLimit: 10 }
+        },
+        y: {
+          position: 'right',
+          grid: { color: 'rgba(28,36,48,0.6)' },
+          ticks: { color: '#5a6478', font: { family: 'JetBrains Mono', size: 9 }, callback: (v) => v.toFixed(0) }
+        }
+      }
+    }
+  });
+}
+
+// ============ BACKTEST CHART ============
+function renderBtChart() {
+  const ctx = $('#btChart').getContext('2d');
+  const equity = [100000];
+  const spy = [100000];
+  for (let i = 1; i < 250; i++) {
+    equity.push(equity[i-1] * (1 + rnd(-0.012, 0.018)));
+    spy.push(spy[i-1] * (1 + rnd(-0.008, 0.011)));
+  }
+  // scale equity to end at +184%
+  const factor = 284200 / equity[equity.length-1];
+  const factorSpy = 187400 / spy[spy.length-1];
+  const eqScaled = equity.map(v => v * factor);
+  const spyScaled = spy.map(v => v * factorSpy);
+
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: eqScaled.map((_, i) => i),
+      datasets: [
+        {
+          label: 'Strategy',
+          data: eqScaled,
+          borderColor: '#00d4ff',
+          backgroundColor: 'rgba(0,212,255,0.08)',
+          fill: true,
+          borderWidth: 1.8,
+          pointRadius: 0,
+          tension: 0.25,
+        },
+        {
+          label: 'SPY Benchmark',
+          data: spyScaled,
+          borderColor: '#5a6478',
+          borderWidth: 1.2,
+          borderDash: [4, 3],
+          pointRadius: 0,
+          tension: 0.25,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      animation: false,
+      plugins: {
+        legend: {
+          display: true, position: 'top', align: 'end',
+          labels: { color: '#8b96a8', font: { family: 'JetBrains Mono', size: 10 }, boxWidth: 10, boxHeight: 2 }
+        },
+        tooltip: {
+          backgroundColor: 'rgba(10,14,20,0.95)', borderColor: '#1c2430', borderWidth: 1,
+          titleFont: { family: 'JetBrains Mono', size: 10 }, bodyFont: { family: 'JetBrains Mono', size: 10 },
+        }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(28,36,48,0.4)' }, ticks: { color: '#5a6478', font: { family: 'JetBrains Mono', size: 9 }, maxTicksLimit: 8 } },
+        y: { position: 'right', grid: { color: 'rgba(28,36,48,0.4)' }, ticks: { color: '#5a6478', font: { family: 'JetBrains Mono', size: 9 }, callback: (v) => '$' + (v/1000).toFixed(0) + 'k' } }
+      }
+    }
+  });
+}
+
+// ============ PORTFOLIO ============
+function renderPortfolio() {
+  const symMap = {};
+  symbols.forEach(s => symMap[s.sym] = s);
+  let total = 0;
+  const rows = portfolio.map(p => {
+    const cur = symMap[p.sym]?.price || p.avg;
+    const mv = cur * p.qty;
+    const cost = p.avg * p.qty;
+    const pnl = mv - cost;
+    const pnlPct = (pnl / cost) * 100;
+    const todayChg = symMap[p.sym]?.chg || 0;
+    total += mv;
+    return { ...p, cur, mv, pnl, pnlPct, todayChg };
+  });
+  const html = rows.map(r => {
+    const pnlCls = r.pnl >= 0 ? 'pos' : 'neg';
+    const sign = r.pnl >= 0 ? '+' : '';
+    const tCls = r.todayChg >= 0 ? 'pos' : 'neg';
+    const tSign = r.todayChg >= 0 ? '+' : '';
+    return `<tr>
+      <td class="sym">${r.sym}</td>
+      <td style="font-family: var(--font-ui); color: var(--text-secondary);">${r.name}</td>
+      <td class="num">${r.qty.toLocaleString()}</td>
+      <td class="num">${fmt(r.avg)}</td>
+      <td class="num">${fmt(r.cur)}</td>
+      <td class="num">${fmt(r.mv, 0)}</td>
+      <td class="num ${pnlCls}">${sign}${fmt(r.pnl, 0)}</td>
+      <td class="num ${pnlCls}">${sign}${r.pnlPct.toFixed(2)}%</td>
+      <td class="num" style="color:var(--cyan)">${(r.mv/total*100).toFixed(1)}%</td>
+      <td class="num">${r.beta.toFixed(2)}</td>
+      <td class="num ${tCls}">${tSign}${r.todayChg.toFixed(2)}%</td>
+    </tr>`;
+  }).join('');
+  $('#pfBody').innerHTML = html;
+}
+
+// ============ NEWS ============
+function renderNews() {
+  const html = news.map(n => {
+    const tagLabel = { breaking: 'BREAKING', earnings: '财报', macro: '宏观', mna: '并购' }[n.tag];
+    return `<div class="news-item">
+      <div class="news-meta">
+        <span class="news-src">${n.src}</span>
+        <span class="news-time">${n.time}</span>
+        <span class="news-tag tag-${n.tag}">${tagLabel}</span>
+      </div>
+      <div class="news-title">${n.title}</div>
+      <div class="news-snippet">${n.snippet}</div>
+    </div>`;
+  }).join('');
+  $('#newsPane').innerHTML = html;
+}
+
+// ============ CORRELATION MATRIX ============
+function renderCorr() {
+  const ticks = ['NVDA','AAPL','MSFT','AMD','META'];
+  const matrix = [
+    [1.00, 0.62, 0.71, 0.78, 0.58],
+    [0.62, 1.00, 0.68, 0.54, 0.49],
+    [0.71, 0.68, 1.00, 0.61, 0.52],
+    [0.78, 0.54, 0.61, 1.00, 0.46],
+    [0.58, 0.49, 0.52, 0.46, 1.00],
+  ];
+  const colorFor = (v) => {
+    if (v >= 0.7) return 'var(--red)';
+    if (v >= 0.5) return 'var(--yellow)';
+    if (v >= 0.3) return 'var(--cyan)';
+    return 'var(--text-muted)';
+  };
+  let html = '<div style="display:grid; grid-template-columns: 40px repeat(5, 1fr); gap:1px; text-align:center;">';
+  html += '<div></div>';
+  ticks.forEach(t => html += `<div style="color:var(--text-muted); padding:2px;">${t}</div>`);
+  ticks.forEach((t, i) => {
+    html += `<div style="color:var(--text-muted); padding:2px; text-align:left;">${t}</div>`;
+    matrix[i].forEach(v => {
+      html += `<div style="padding:3px; background:rgba(255,255,255,0.02); color:${colorFor(v)}; font-weight:600;">${v.toFixed(2)}</div>`;
+    });
+  });
+  html += '</div>';
+  $('#corrMatrix').innerHTML = html;
+}
+
+// ============ REAL-TIME SIMULATION ============
+function simulateTicks() {
+  // pick a random symbol and nudge price
+  const s = symbols[Math.floor(Math.random() * symbols.length)];
+  const move = rnd(-0.004, 0.004);
+  const old = s.price;
+  s.price = +(s.price * (1 + move)).toFixed(2);
+  s.chg = +(s.chg + move * 100).toFixed(2);
+  const up = s.price > old;
+
+  // update ticker
+  $$('#tickerTrack .ticker-item').forEach((el, i) => {
+    const idx = i % symbols.length;
+    if (symbols[idx].sym === s.sym) {
+      el.querySelector('.ticker-price').textContent = fmt(s.price);
+      const chgEl = el.querySelector('.ticker-chg');
+      chgEl.textContent = (s.chg >= 0 ? '+' : '') + s.chg.toFixed(2) + '%';
+      chgEl.className = 'ticker-chg ' + (s.chg >= 0 ? 'pos' : 'neg');
+    }
+  });
+
+  // update watchlist
+  $$('.wl-row').forEach(row => {
+    if (row.dataset.sym === s.sym) {
+      const priceEl = row.querySelector('.wl-price');
+      const chgEl = row.querySelector('.wl-chg');
+      priceEl.textContent = fmt(s.price);
+      chgEl.textContent = (s.chg >= 0 ? '+' : '') + s.chg.toFixed(2) + '%';
+      chgEl.className = 'wl-chg ' + (s.chg >= 0 ? 'pos' : 'neg');
+      row.classList.add(up ? 'flash-up' : 'flash-down');
+      setTimeout(() => row.classList.remove('flash-up', 'flash-down'), 600);
+    }
+  });
+
+  // update top symbol panel if NVDA
+  if (s.sym === 'NVDA') {
+    $('#symPrice').textContent = fmt(s.price);
+    const chgEl = $('#symChg');
+    const cls = s.chg >= 0 ? 'pos pos-bg' : 'neg neg-bg';
+    chgEl.className = 'symbol-change mono ' + cls;
+    chgEl.textContent = (s.chg >= 0 ? '+' : '') + (s.price * s.chg / 100).toFixed(2) + '  ' + (s.chg >= 0 ? '+' : '') + s.chg.toFixed(2) + '%';
+    $('#lastPrice').textContent = fmt(s.price);
+    $('#lastPrice').className = 'ob-spread-price ' + (s.chg >= 0 ? 'pos' : 'neg');
+  }
+}
+
+// ============ CLOCK ============
+function updateClock() {
+  const now = new Date();
+  // simulate EST
+  const est = new Date(now.toLocaleString('en-US', { timeZone: 'America/New_York' }));
+  const hh = String(est.getHours()).padStart(2, '0');
+  const mm = String(est.getMinutes()).padStart(2, '0');
+  const ss = String(est.getSeconds()).padStart(2, '0');
+  $('#clock').textContent = `${hh}:${mm}:${ss} EST`;
+}
+
+// ============ TABS / INTERACTIONS ============
+function bindTabs() {
+  // bottom panel tabs
+  $$('.bp-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      const pane = tab.dataset.pane;
+      $$('.bp-tab').forEach(t => t.classList.remove('active'));
+      $$('.bp-pane').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      document.querySelector(`.bp-pane[data-pane="${pane}"]`).classList.add('active');
+      // lazy render
+      if (pane === 'backtest' && !window._btRendered) { renderBtChart(); window._btRendered = true; }
+      if (pane === 'risk' && !window._riskRendered) { renderCorr(); window._riskRendered = true; }
+    });
+  });
+
+  // timeframe
+  $$('.tf-btn').forEach(b => b.addEventListener('click', () => {
+    $$('.tf-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+  }));
+
+  // indicator chips
+  $$('.ind-chip').forEach(c => c.addEventListener('click', () => {
+    if (c.textContent !== '+') c.classList.toggle('active');
+  }));
+
+  // trade ticket sides
+  $$('.tt-side').forEach(s => s.addEventListener('click', () => {
+    $$('.tt-side').forEach(x => x.classList.remove('active'));
+    s.classList.add('active');
+    const isBuy = s.classList.contains('buy');
+    const btn = $('.tt-submit');
+    btn.className = 'tt-submit ' + (isBuy ? 'buy' : 'sell');
+    btn.textContent = (isBuy ? '买入' : '卖出') + ' 100 NVDA · $47,832.00';
+  }));
+
+  // nav tabs
+  $$('.nav-tab').forEach(t => t.addEventListener('click', () => {
+    $$('.nav-tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+  }));
+
+  // watchlist row select
+  document.addEventListener('click', (e) => {
+    const row = e.target.closest('.wl-row');
+    if (row) {
+      $$('.wl-row').forEach(r => r.classList.remove('active'));
+      row.classList.add('active');
+    }
+  });
+}
+
+// ============ INIT ============
+renderTicker();
+renderWatchlist();
+renderOrderBook();
+renderMainChart();
+renderPortfolio();
+renderNews();
+bindTabs();
+updateClock();
+setInterval(updateClock, 1000);
+setInterval(simulateTicks, 1200);
+setInterval(renderOrderBook, 3000);
+</script>
+</body>
+</html>
